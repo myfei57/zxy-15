@@ -23,15 +23,17 @@ func Run(
 	if err != nil {
 		return err
 	}
-	// The revision moves before the old config is durably restored, so a
-	// failed restore leaves the revision pointing at a value that never landed.
+	// The old config must be durably restored before the revision moves, so a
+	// failed restore leaves the revision pointing at the value still on disk
+	// rather than at a value that never landed. This mirrors the publish flow,
+	// which commits the data before advancing the revision.
+	if err := store.Restore(namespace, key, target.Value); err != nil {
+		return err
+	}
 	if err := ledger.Advance(target.Revision); err != nil {
 		return err
 	}
 	if err := ledger.SetPublished(target.Revision); err != nil {
-		return err
-	}
-	if err := store.Restore(namespace, key, target.Value); err != nil {
 		return err
 	}
 	if err := drafts.Supersede(namespace, key); err != nil {
